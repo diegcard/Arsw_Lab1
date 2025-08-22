@@ -158,6 +158,163 @@ Para 'refactorizar' este código, y hacer que explote la capacidad multi-núcleo
 
 	* Se sabe que el HOST 202.24.34.55 está reportado en listas negras de una forma más dispersa, y que el host 212.24.24.55 NO está en ninguna lista negra.
 
+### Respuestas Parte II
+
+#### 1. Implementación de BlackListThread
+
+Se creó la clase `BlackListThread` que extiende Thread para representar el ciclo de vida de un hilo que busca en un segmento específico de servidores:
+
+```java
+package edu.eci.arsw.blacklistvalidator;
+
+import edu.eci.arsw.spamkeywordsdatasource.HostBlacklistsDataSourceFacade;
+import java.util.LinkedList;
+import java.util.List;
+
+public class BlackListThread extends Thread {
+    
+    private int startIndex;
+    private int endIndex;
+    private String ipAddress;
+    private HostBlacklistsDataSourceFacade skds;
+    private List<Integer> blackListOccurrences;
+    private int occurrencesCount;
+    private int checkedListsCount;
+    
+    public BlackListThread(int startIndex, int endIndex, String ipAddress, HostBlacklistsDataSourceFacade skds) {
+        this.startIndex = startIndex;
+        this.endIndex = endIndex;
+        this.ipAddress = ipAddress;
+        this.skds = skds;
+        this.blackListOccurrences = new LinkedList<>();
+        this.occurrencesCount = 0;
+        this.checkedListsCount = 0;
+    }
+    
+    @Override
+    public void run() {
+        for (int i = startIndex; i <= endIndex; i++) {
+            checkedListsCount++;
+            
+            if (skds.isInBlackListServer(i, ipAddress)) {
+                blackListOccurrences.add(i);
+                occurrencesCount++;
+            }
+        }
+    }
+    
+    // Método para consultar las ocurrencias encontradas
+    public int getOccurrencesCount() {
+        return occurrencesCount;
+    }
+    
+    public List<Integer> getBlackListOccurrences() {
+        return blackListOccurrences;
+    }
+    
+    public int getCheckedListsCount() {
+        return checkedListsCount;
+    }
+}
+```
+
+#### 2. Modificación del método checkHost
+
+Se agregó una sobrecarga del método `checkHost` que acepta un parámetro N para el número de hilos:
+
+```java
+public List<Integer> checkHost(String ipaddress, int N){
+    
+    LinkedList<Integer> blackListOcurrences = new LinkedList<>();
+    int ocurrencesCount = 0;
+    HostBlacklistsDataSourceFacade skds = HostBlacklistsDataSourceFacade.getInstance();
+    int checkedListsCount = 0;
+    
+    // Si se usa un solo hilo, usar implementación secuencial original
+    if (N == 1) {
+        // Implementación original secuencial
+        for (int i=0; i<skds.getRegisteredServersCount() && ocurrencesCount<BLACK_LIST_ALARM_COUNT; i++){
+            checkedListsCount++;
+            if (skds.isInBlackListServer(i, ipaddress)){
+                blackListOcurrences.add(i);
+                ocurrencesCount++;
+            }
+        }
+    } else {
+        // Implementación multi-hilo
+        int totalServers = skds.getRegisteredServersCount();
+        int serversPerThread = totalServers / N;
+        int remainder = totalServers % N;
+        
+        BlackListThread[] threads = new BlackListThread[N];
+        
+        // Crear e iniciar hilos
+        int currentStartIndex = 0;
+        for (int i = 0; i < N; i++) {
+            int startIndex = currentStartIndex;
+            int endIndex = currentStartIndex + serversPerThread - 1;
+            
+            // Distribuir el resto entre los primeros hilos
+            if (i < remainder) {
+                endIndex++;
+            }
+            
+            if (endIndex >= totalServers) {
+                endIndex = totalServers - 1;
+            }
+            
+            threads[i] = new BlackListThread(startIndex, endIndex, ipaddress, skds);
+            threads[i].start();
+            
+            currentStartIndex = endIndex + 1;
+        }
+        
+        // Esperar a que todos los hilos terminen usando join()
+        try {
+            for (int i = 0; i < N; i++) {
+                threads[i].join();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        
+        // Agregar resultados de todos los hilos
+        for (int i = 0; i < N; i++) {
+            blackListOcurrences.addAll(threads[i].getBlackListOccurrences());
+            ocurrencesCount += threads[i].getOccurrencesCount();
+            checkedListsCount += threads[i].getCheckedListsCount();
+        }
+    }
+    
+    // Reportar como confiable o no confiable
+    if (ocurrencesCount >= BLACK_LIST_ALARM_COUNT) {
+        skds.reportAsNotTrustworthy(ipaddress);
+    } else {
+        skds.reportAsTrustworthy(ipaddress);
+    }
+    
+    // Mantener el LOG con información verídica
+    LOG.log(Level.INFO, "Checked Black Lists:{0} of {1}", 
+            new Object[]{checkedListsCount, skds.getRegisteredServersCount()});
+    
+    return blackListOcurrences;
+}
+```
+
+#### Características de la implementación:
+
+1. **División del trabajo**: El espacio total de servidores se divide equitativamente entre N hilos, distribuyendo el resto entre los primeros hilos si N no es divisor exacto.
+
+2. **Paralelización**: Cada hilo busca de forma independiente en su segmento asignado, aprovechando múltiples núcleos de CPU.
+
+3. **Sincronización**: Se usa `join()` para esperar que todos los hilos completen su trabajo antes de continuar.
+
+4. **Agregación de resultados**: Los resultados de todos los hilos se combinan para obtener el total de ocurrencias y la lista completa de listas negras donde se encontró el host.
+
+5. **Mantenimiento de logs**: Se preserva la información del número de listas revisadas vs. total, garantizando veracidad bajo el esquema paralelo.
+
+6. **Compatibilidad**: Se mantiene el método original `checkHost(String ipaddress)` que internamente llama a la versión con N=1 para compatibilidad hacia atrás.
+
 
 **Parte II.I Para discutir la próxima clase (NO para implementar aún)**
 

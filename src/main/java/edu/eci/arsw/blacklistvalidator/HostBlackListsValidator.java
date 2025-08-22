@@ -30,6 +30,18 @@ public class HostBlackListsValidator {
      * @return  Blacklists numbers where the given host's IP address was found.
      */
     public List<Integer> checkHost(String ipaddress){
+        return checkHost(ipaddress, 1);
+    }
+    
+    /**
+     * Check the given host's IP address in all the available black lists using N threads,
+     * and report it as NOT Trustworthy when such IP was reported in at least
+     * BLACK_LIST_ALARM_COUNT lists, or as Trustworthy in any other case.
+     * @param ipaddress suspicious host's IP address.
+     * @param N number of threads to use for the search
+     * @return  Blacklists numbers where the given host's IP address was found.
+     */
+    public List<Integer> checkHost(String ipaddress, int N){
         
         LinkedList<Integer> blackListOcurrences=new LinkedList<>();
         
@@ -39,14 +51,62 @@ public class HostBlackListsValidator {
         
         int checkedListsCount=0;
         
-        for (int i=0;i<skds.getRegisteredServersCount() && ocurrencesCount<BLACK_LIST_ALARM_COUNT;i++){
-            checkedListsCount++;
+        // If using single thread, use original sequential implementation
+        if (N == 1) {
+            for (int i=0;i<skds.getRegisteredServersCount() && ocurrencesCount<BLACK_LIST_ALARM_COUNT;i++){
+                checkedListsCount++;
+                
+                if (skds.isInBlackListServer(i, ipaddress)){
+                    
+                    blackListOcurrences.add(i);
+                    
+                    ocurrencesCount++;
+                }
+            }
+        } else {
+            // Multi-threaded implementation
+            int totalServers = skds.getRegisteredServersCount();
+            int serversPerThread = totalServers / N;
+            int remainder = totalServers % N;
             
-            if (skds.isInBlackListServer(i, ipaddress)){
+            BlackListThread[] threads = new BlackListThread[N];
+            
+            // Create and start threads
+            int currentStartIndex = 0;
+            for (int i = 0; i < N; i++) {
+                int startIndex = currentStartIndex;
+                int endIndex = currentStartIndex + serversPerThread - 1;
                 
-                blackListOcurrences.add(i);
+                // Distribute remainder among first threads
+                if (i < remainder) {
+                    endIndex++;
+                }
                 
-                ocurrencesCount++;
+                // Make sure we don't exceed total servers
+                if (endIndex >= totalServers) {
+                    endIndex = totalServers - 1;
+                }
+                
+                threads[i] = new BlackListThread(startIndex, endIndex, ipaddress, skds);
+                threads[i].start();
+                
+                currentStartIndex = endIndex + 1;
+            }
+            
+            // Wait for all threads to complete
+            try {
+                for (int i = 0; i < N; i++) {
+                    threads[i].join();
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            
+            // Aggregate results from all threads
+            for (int i = 0; i < N; i++) {
+                blackListOcurrences.addAll(threads[i].getBlackListOccurrences());
+                ocurrencesCount += threads[i].getOccurrencesCount();
+                checkedListsCount += threads[i].getCheckedListsCount();
             }
         }
         
