@@ -22,6 +22,108 @@
 	3. Ejecute y revise la salida por pantalla. 
 	4. Cambie el incio con 'start()' por 'run()'. Cómo cambia la salida?, por qué?.
 
+### Respuestas Parte I
+
+#### 1. Implementación de CountThread
+
+La clase `CountThread` extiende de `Thread` y define el ciclo de vida de un hilo que imprime números entre A y B:
+
+```java
+package edu.eci.arsw.threads;
+
+public class CountThread extends Thread {
+    private int a;
+    private int b;
+    
+    public CountThread(int a, int b) {
+        this.a = a;
+        this.b = b;
+    }
+    
+    @Override
+    public void run() {
+        for (int i = a; i <= b; i++) {
+            System.out.println("Thread " + Thread.currentThread().getName() + ": " + i);
+        }
+    }
+}
+```
+
+#### 2. Implementación del método main en CountThreadsMain
+
+```java
+package edu.eci.arsw.threads;
+
+public class CountThreadsMain {
+    
+    public static void main(String a[]){
+        // Crear 3 hilos con intervalos específicos
+        CountThread thread1 = new CountThread(0, 99);
+        CountThread thread2 = new CountThread(99, 199); 
+        CountThread thread3 = new CountThread(200, 299);
+        
+        // Iniciar los hilos con start()
+        thread1.start();
+        thread2.start();
+        thread3.start();
+    }
+}
+```
+
+#### 3. Análisis de la salida con start()
+
+Al ejecutar con `start()`, la salida muestra que los números de diferentes hilos se intercalan de manera no determinística. Por ejemplo:
+```
+Thread Thread-0: 0
+Thread Thread-1: 99
+Thread Thread-0: 1
+Thread Thread-2: 200
+Thread Thread-1: 100
+...
+```
+
+Los hilos se ejecutan de forma concurrente, por lo que el orden de impresión no es predecible.
+
+#### 4. Análisis del cambio de start() por run()
+
+Al cambiar `start()` por `run()`, la salida cambia significativamente:
+
+```java
+// Cambio en main():
+thread1.run();  // En lugar de start()
+thread2.run();  // En lugar de start() 
+thread3.run();  // En lugar de start()
+```
+
+**Resultado con run():**
+```
+Thread main: 0
+Thread main: 1
+Thread main: 2
+...
+Thread main: 99
+Thread main: 99
+Thread main: 100
+...
+Thread main: 199
+Thread main: 200
+Thread main: 201
+...
+Thread main: 299
+```
+
+**¿Por qué cambia la salida?**
+
+- **Con `start()`**: Se crean nuevos hilos de ejecución. Cada hilo tiene su propio contexto de ejecución y se ejecutan de forma concurrente. El scheduler del sistema operativo decide cuándo ejecutar cada hilo, resultando en una salida intercalada.
+
+- **Con `run()`**: No se crean nuevos hilos. El método `run()` se ejecuta secuencialmente en el hilo principal (`main`). Es como llamar cualquier método normal, por lo que la ejecución es secuencial y ordenada.
+
+**Diferencias clave:**
+1. **Concurrencia**: `start()` permite ejecución concurrente, `run()` es secuencial
+2. **Creación de hilos**: `start()` crea nuevos hilos, `run()` usa el hilo actual
+3. **Rendimiento**: `start()` puede aprovechar múltiples cores, `run()` usa solo un core
+4. **Orden de ejecución**: `start()` es no determinístico, `run()` es predecible
+
 **Parte II - Ejercicio Black List Search**
 
 
@@ -29,7 +131,7 @@ Para un software de vigilancia automática de seguridad informática se está de
 
 Dicho componente está diseñado de acuerdo con el siguiente diagrama, donde:
 
-- HostBlackListsDataSourceFacade es una clase que ofrece una 'fachada' para realizar consultas en cualquiera de las N listas negras registradas (método 'isInBlacklistServer'), y que permite también hacer un reporte a una base de datos local de cuando una dirección IP se considera peligrosa. Esta clase NO ES MODIFICABLE, pero se sabe que es 'Thread-Safe'.
+- HostBlackListsDataSourceFacade es una clase que ofrec	e una 'fachada' para realizar consultas en cualquiera de las N listas negras registradas (método 'isInBlacklistServer'), y que permite también hacer un reporte a una base de datos local de cuando una dirección IP se considera peligrosa. Esta clase NO ES MODIFICABLE, pero se sabe que es 'Thread-Safe'.
 
 - HostBlackListsValidator es una clase que ofrece el método 'checkHost', el cual, a través de la clase 'HostBlackListDataSourceFacade', valida en cada una de las listas negras un host determinado. En dicho método está considerada la política de que al encontrarse un HOST en al menos cinco listas negras, el mismo será registrado como 'no confiable', o como 'confiable' en caso contrario. Adicionalmente, retornará la lista de los números de las 'listas negras' en donde se encontró registrado el HOST.
 
