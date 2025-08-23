@@ -4,7 +4,7 @@ import java.util.List;
 
 /**
  * Simple performance demonstration for Part III
- * @author student
+ * @author Diego Cardenas
  */
 public class SimplePerformanceTest {
     

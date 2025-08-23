@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * Thread class that searches for a host IP in a segment of blacklist servers
- * @author student
+ * @author Diego Cardenas
  */
 public class BlackListThread extends Thread {
     

@@ -13,7 +13,7 @@ import java.util.logging.Logger;
 
 /**
  *
- * @author hcadavid
+ * @author Diego Cardenas
  */
 public class HostBlackListsValidator {
 
