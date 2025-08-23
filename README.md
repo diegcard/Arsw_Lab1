@@ -287,15 +287,50 @@ A partir de lo anterior, implemente la siguiente secuencia de experimentos para 
 5. **Speedup**: Mejora respecto al caso base
 6. **Efficiency**: Speedup dividido por número de hilos
 
+
+
+
 **Parte IV - Ejercicio Black List Search**
 
-1. Según la [ley de Amdahls](https://www.pugetsystems.com/labs/articles/Estimating-CPU-Performance-using-Amdahls-Law-619/#WhatisAmdahlsLaw?):
+### 1. Comportamiento del Speedup según la Ley de Amdahl
 
-	![](img/ahmdahls.png), donde _S(n)_ es el mejoramiento teórico del desempeño, _P_ la fracción paralelizable del algoritmo, y _n_ el número de hilos, a mayor _n_, mayor debería ser dicha mejora. Por qué el mejor desempeño no se logra con los 500 hilos?, cómo se compara este desempeño cuando se usan 200?. 
+Según la **Ley de Amdahl**, el speedup máximo está limitado por la fracción secuencial del programa (parte que no se puede paralelizar).
 
-2. Cómo se comporta la solución usando tantos hilos de procesamiento como núcleos comparado con el resultado de usar el doble de éste?.
+#### Con pocos hilos (1, 2, 4, 8)
+El tiempo baja significativamente porque se reduce el cuello de botella de la búsqueda en las listas negras.
 
-3. De acuerdo con lo anterior, si para este problema en lugar de 100 hilos en una sola CPU se pudiera usar 1 hilo en cada una de 100 máquinas hipotéticas, la ley de Amdahls se aplicaría mejor?. Si en lugar de esto se usaran c hilos en 100/c máquinas distribuidas (siendo c es el número de núcleos de dichas máquinas), se mejoraría?. Explique su respuesta.
+#### Con muchos hilos (200, 500)
+El desempeño empeora o se estabiliza debido a:
 
+- **Overhead de creación de hilos**: Cada hilo consume memoria (stack ~1 MB) y requiere gestión del sistema operativo
+- **Context switching**: Si hay más hilos que núcleos, el scheduler debe intercalarlos, generando cambios de contexto costosos
+- **Sincronización y agregación**: La combinación final de resultados introduce una parte secuencial obligatoria
+- **Cache thrashing**: Múltiples hilos compitiendo por memoria y caché producen mayor latencia
 
+**Punto de equilibrio**: 200 hilos obtiene mejor rendimiento que 500 porque mantiene un balance entre paralelismo y overhead. Con 500 hilos, la sobrecarga anula las ganancias.
 
+### 2. Uso de múltiples máquinas vs. múltiples hilos en una sola CPU
+
+#### Escenario: 1 hilo en cada una de 100 máquinas distintas
+
+- Cada hilo corre en un núcleo real y aislado
+- Se elimina la sobrecarga de context switching
+- La Ley de Amdahl se aprovecha mejor porque cada unidad trabaja en verdadero paralelismo
+- El speedup se acerca más al ideal (limitado solo por la fracción secuencial)
+
+#### Escenario: c hilos en 100/c máquinas con c núcleos cada una
+
+- Si los hilos se distribuyen balanceadamente, el rendimiento mejora porque se aprovecha mejor la paralelización real
+- La mejora será superior a un solo equipo, limitada por la parte secuencial y posible latencia de comunicación entre máquinas
+
+### 3. Conclusiones
+
+**Distribución óptima**: Usar 100 máquinas con 1 hilo cada una aplica mejor la Ley de Amdahl, eliminando cuellos de botella de sobrecarga en una sola CPU.
+
+**Configuraciones híbridas**: Usar c hilos en 100/c máquinas también mejora el rendimiento, pero la eficiencia depende del balance entre hilos y núcleos disponibles.
+
+#### Notas adicionales
+
+- El mejor desempeño no se logra con 500 hilos porque el overhead supera los beneficios; 200 hilos es más eficiente
+- Para problemas CPU-bound, usar tantos hilos como núcleos es mejor que usar el doble
+- Amdahl se aplica mejor en escenarios distribuidos (100 máquinas × 1 hilo) y puede mejorar con configuraciones multicore balanceadas
