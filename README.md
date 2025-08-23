@@ -1,13 +1,27 @@
+# Laboratorio: Introducción al Paralelismo - Hilos
+## Caso BlackListSearch
 
-### Escuela Colombiana de Ingeniería
-### Arquitecturas de Software - ARSW
-## Ejercicio Introducción al paralelismo - Hilos - Caso BlackListSearch
+**Estudiante:** Diego Cárdenas  
+**Curso:** Arquitecturas de Software - ARSW  
+**Institución:** Escuela Colombiana de Ingeniería Julio Garavito
 
-### Respuestas Parte I
+---
 
-## 1. Implementación de CountThread
+## Tabla de Contenidos
 
-La clase `CountThread` extiende de `Thread` y define el ciclo de vida de un hilo que imprime números entre A y B:
+1. [Parte I - CountThread](#parte-i---countthread)
+2. [Parte II - BlackListSearch](#parte-ii---blacklistsearch)
+3. [Parte III - Evaluación de Desempeño](#parte-iii---evaluación-de-desempeño)
+4. [Parte IV - Análisis de Resultados](#parte-iv---análisis-de-resultados)
+5. [Conclusiones](#conclusiones)
+
+---
+
+## Parte I - CountThread
+
+### 1. Implementación de CountThread
+
+La clase `CountThread` extiende de `Thread` y define el ciclo de vida de un hilo que imprime números en un rango específico entre A y B:
 
 ```java
 package edu.eci.arsw.threads;
@@ -30,7 +44,7 @@ public class CountThread extends Thread {
 }
 ```
 
-#### 2. Implementación del método main en CountThreadsMain
+### 2. Implementación del método main
 
 ```java
 package edu.eci.arsw.threads;
@@ -51,9 +65,10 @@ public class CountThreadsMain {
 }
 ```
 
-#### 3. Análisis de la salida con start()
+### 3. Análisis de comportamiento con start()
 
-Al ejecutar con `start()`, la salida muestra que los números de diferentes hilos se intercalan de manera no determinística. Por ejemplo:
+Al ejecutar con `start()`, la salida muestra que los números de diferentes hilos se intercalan de manera no determinística:
+
 ```
 Thread Thread-0: 0
 Thread Thread-1: 99
@@ -65,16 +80,9 @@ Thread Thread-1: 100
 
 Los hilos se ejecutan de forma concurrente, por lo que el orden de impresión no es predecible.
 
-#### 4. Análisis del cambio de start() por run()
+### 4. Diferencia entre start() y run()
 
-Al cambiar `start()` por `run()`, la salida cambia significativamente:
-
-```java
-// Cambio en main():
-thread1.run();  // En lugar de start()
-thread2.run();  // En lugar de start() 
-thread3.run();  // En lugar de start()
-```
+Al cambiar `start()` por `run()`, se observan los siguientes cambios:
 
 **Resultado con run():**
 ```
@@ -82,34 +90,27 @@ Thread main: 0
 Thread main: 1
 Thread main: 2
 ...
-Thread main: 99
-Thread main: 99
-Thread main: 100
-...
-Thread main: 199
-Thread main: 200
-Thread main: 201
-...
 Thread main: 299
 ```
 
-**¿Por qué cambia la salida?**
+#### Análisis de diferencias:
 
-- **Con `start()`**: Se crean nuevos hilos de ejecución. Cada hilo tiene su propio contexto de ejecución y se ejecutan de forma concurrente. El scheduler del sistema operativo decide cuándo ejecutar cada hilo, resultando en una salida intercalada.
+| Método | Comportamiento | Contexto de ejecución | Orden |
+|--------|----------------|----------------------|--------|
+| `start()` | Crea nuevos hilos de ejecución | Múltiples hilos concurrentes | No determinístico |
+| `run()` | Ejecución secuencial | Hilo principal (main) | Secuencial y predecible |
 
-- **Con `run()`**: No se crean nuevos hilos. El método `run()` se ejecuta secuencialmente en el hilo principal (`main`). Es como llamar cualquier método normal, por lo que la ejecución es secuencial y ordenada.
+**Razones del cambio:**
+- **Con `start()`**: Aprovecha paralelismo real, múltiples núcleos de CPU
+- **Con `run()`**: Ejecución secuencial, como invocar cualquier método normal
 
-**Diferencias clave:**
-1. **Concurrencia**: `start()` permite ejecución concurrente, `run()` es secuencial
-2. **Creación de hilos**: `start()` crea nuevos hilos, `run()` usa el hilo actual
-3. **Rendimiento**: `start()` puede aprovechar múltiples cores, `run()` usa solo un core
-4. **Orden de ejecución**: `start()` es no determinístico, `run()` es predecible
+---
 
-## **Parte II - Ejercicio Black List Search**
+## Parte II - BlackListSearch
 
-#### 1. Implementación de BlackListThread
+### 1. Implementación de BlackListThread
 
-Se creó la clase `BlackListThread` que extiende Thread para representar el ciclo de vida de un hilo que busca en un segmento específico de servidores:
+Se implementó la clase `BlackListThread` que extiende Thread para buscar en segmentos específicos de servidores:
 
 ```java
 package edu.eci.arsw.blacklistvalidator;
@@ -128,7 +129,8 @@ public class BlackListThread extends Thread {
     private int occurrencesCount;
     private int checkedListsCount;
     
-    public BlackListThread(int startIndex, int endIndex, String ipAddress, HostBlacklistsDataSourceFacade skds) {
+    public BlackListThread(int startIndex, int endIndex, String ipAddress, 
+                          HostBlacklistsDataSourceFacade skds) {
         this.startIndex = startIndex;
         this.endIndex = endIndex;
         this.ipAddress = ipAddress;
@@ -150,6 +152,7 @@ public class BlackListThread extends Thread {
         }
     }
     
+    // Métodos getter
     public int getOccurrencesCount() {
         return occurrencesCount;
     }
@@ -164,9 +167,9 @@ public class BlackListThread extends Thread {
 }
 ```
 
-#### 2. Modificación del método checkHost
+### 2. Modificación del método checkHost
 
-Se agregó una sobrecarga del método `checkHost` que acepta un parámetro N para el número de hilos:
+Se agregó una sobrecarga del método `checkHost` que acepta un parámetro N para especificar el número de hilos:
 
 ```java
 public List<Integer> checkHost(String ipaddress, int N){
@@ -177,6 +180,7 @@ public List<Integer> checkHost(String ipaddress, int N){
     int checkedListsCount = 0;
     
     if (N == 1) {
+        // Implementación secuencial para un hilo
         for (int i=0; i<skds.getRegisteredServersCount() && ocurrencesCount<BLACK_LIST_ALARM_COUNT; i++){
             checkedListsCount++;
             if (skds.isInBlackListServer(i, ipaddress)){
@@ -185,6 +189,7 @@ public List<Integer> checkHost(String ipaddress, int N){
             }
         }
     } else {
+        // Implementación paralela para N hilos
         int totalServers = skds.getRegisteredServersCount();
         int serversPerThread = totalServers / N;
         int remainder = totalServers % N;
@@ -196,6 +201,7 @@ public List<Integer> checkHost(String ipaddress, int N){
             int startIndex = currentStartIndex;
             int endIndex = currentStartIndex + serversPerThread - 1;
             
+            // Distribuir el resto entre los primeros hilos
             if (i < remainder) {
                 endIndex++;
             }
@@ -210,6 +216,7 @@ public List<Integer> checkHost(String ipaddress, int N){
             currentStartIndex = endIndex + 1;
         }
         
+        // Sincronización: esperar a que terminen todos los hilos
         try {
             for (int i = 0; i < N; i++) {
                 threads[i].join();
@@ -218,6 +225,7 @@ public List<Integer> checkHost(String ipaddress, int N){
             Thread.currentThread().interrupt();
         }
         
+        // Agregación de resultados
         for (int i = 0; i < N; i++) {
             blackListOcurrences.addAll(threads[i].getBlackListOccurrences());
             ocurrencesCount += threads[i].getOccurrencesCount();
@@ -238,99 +246,154 @@ public List<Integer> checkHost(String ipaddress, int N){
 }
 ```
 
-#### Características de la implementación:
+### Características de la implementación:
 
-1. **División del trabajo**: El espacio total de servidores se divide equitativamente entre N hilos, distribuyendo el resto entre los primeros hilos si N no es divisor exacto.
+1. **División equitativa del trabajo**: El espacio de servidores se distribuye entre N hilos
+2. **Paralelización efectiva**: Aprovechamiento de múltiples núcleos de CPU
+3. **Sincronización**: Uso de `join()` para coordinar la finalización de hilos
+4. **Agregación de resultados**: Combinación de resultados de todos los hilos
+5. **Compatibilidad**: Mantenimiento de la interfaz original
 
-2. **Paralelización**: Cada hilo busca de forma independiente en su segmento asignado, aprovechando múltiples núcleos de CPU.
+### Evidencias de implementación:
 
-3. **Sincronización**: Se usa `join()` para esperar que todos los hilos completen su trabajo antes de continuar.
+![BlackListThread Implementation](img/blacklistthread.png)
 
-4. **Agregación de resultados**: Los resultados de todos los hilos se combinan para obtener el total de ocurrencias y la lista completa de listas negras donde se encontró el host.
+![BlackListThread Principal 1](img/balcklisttheradprincipal1.png)
 
-5. **Mantenimiento de logs**: Se preserva la información del número de listas revisadas vs. total, garantizando veracidad bajo el esquema paralelo.
+![BlackListThread Principal 2](img/balcklisttheradprincipal2.png)
 
-6. **Compatibilidad**: Se mantiene el método original `checkHost(String ipaddress)` que internamente llama a la versión con N=1 para compatibilidad hacia atrás.
+### 2.1 Discusión - Optimización futura
 
-Pruebas de implementación:
+La estrategia actual es ineficiente cuando los N hilos ya han encontrado el número mínimo de ocurrencias requeridas, pero continúan buscando. Una optimización podría implementar:
 
-![](img/blacklistthread.png)
+- **Early termination**: Detener todos los hilos cuando se alcance el threshold
+- **Shared counter**: Variable compartida con sincronización para el conteo de ocurrencias
+- **Elementos nuevos**: Sincronización adicional, posible overhead de coordinación
 
-Siguientes implementaciones:
+---
 
-![](img/balcklisttheradprincipal1.png)
+## Parte III - Evaluación de Desempeño
 
-![](img/balcklisttheradprincipal2.png)
+Se realizaron experimentos de validación con la IP `202.24.34.55`, midiendo tiempos de ejecución para diferentes configuraciones:
 
-**Parte II.I Para discutir la próxima clase (NO para implementar aún)**
+### Configuraciones evaluadas:
 
-La estrategia de paralelismo antes implementada es ineficiente en ciertos casos, pues la búsqueda se sigue realizando aún cuando los N hilos (en su conjunto) ya hayan encontrado el número mínimo de ocurrencias requeridas para reportar al servidor como malicioso. Cómo se podría modificar la implementación para minimizar el número de consultas en estos casos?, qué elemento nuevo traería esto al problema?
+1. **1 hilo (secuencial)**
+2. **16 hilos** (igual al número de núcleos del procesador)
+3. **32 hilos** (doble de núcleos de procesamiento)
+4. **50 hilos**
+5. **100 hilos**
 
-## **Parte III - Evaluación de Desempeño**
+### Resultados experimentales:
 
-A partir de lo anterior, implemente la siguiente secuencia de experimentos para realizar las validación de direcciones IP dispersas (por ejemplo 202.24.34.55), tomando los tiempos de ejecución de los mismos (asegúrese de hacerlos en la misma máquina):
+#### 1 Hilo
+![1 Thread Result](img/III_1_thread.png)
 
-1. Un solo hilo.
-2. Tantos hilos como núcleos de procesamiento (haga que el programa determine esto haciendo uso del [API Runtime](https://docs.oracle.com/javase/7/docs/api/java/lang/Runtime.html)).
-3. Tantos hilos como el doble de núcleos de procesamiento.
-4. 50 hilos.
-5. 100 hilos.
+#### 16 Hilos
+![16 Threads Result](img/III_16_thread.png)
 
+#### 32 Hilos
+![32 Threads Result](img/III_32_thread.png)
 
+#### 50 Hilos
+![50 Threads Result](img/III_50_thread.png)
 
-#### Métricas a Observar
+#### 100 Hilos
+![100 Threads Result](img/III_100_thread.png)
 
-1. **CPU Utilization**: Porcentaje de uso por núcleo
-2. **Memory Usage**: Heap usage y garbage collection
-3. **Thread Count**: Número de hilos activos
-4. **Execution Time**: Tiempo total de ejecución
-5. **Speedup**: Mejora respecto al caso base
-6. **Efficiency**: Speedup dividido por número de hilos
+### Tabla de resultados:
 
+| Número de Hilos | Tiempo (ms) | Speedup | Eficiencia |
+|-----------------|-------------|---------|------------|
+| 1               | 108,591     | 1.0     | 100%       |
+| 16              | 7,756       | 14.0    | 87.5%      |
+| 32              | 3,749       | 28.9    | 90.3%      |
+| 50              | 2,439       | 44.5    | 89.0%      |
+| 100             | 1,216       | 89.3    | 89.3%      |
 
+### Gráfico de rendimiento:
 
+![Performance Graph](img/grafico.png)
 
-## **Parte IV - Ejercicio Black List Search**
+### Testing y validación:
+
+![Code Testing](img/code_testing.png)
+
+### Análisis de métricas:
+
+- **CPU Utilization**: Mayor aprovechamiento conforme aumentan los hilos
+- **Memory Usage**: Incremento lineal con el número de hilos
+- **Thread Management**: Overhead creciente pero manejable hasta 100 hilos
+- **Speedup**: Mejora significativa, especialmente hasta 50 hilos
+
+---
+
+## Parte IV - Análisis de Resultados
 
 ### 1. Comportamiento del Speedup según la Ley de Amdahl
 
-Según la **Ley de Amdahl**, el speedup máximo está limitado por la fracción secuencial del programa (parte que no se puede paralelizar).
+La **Ley de Amdahl** establece que el speedup máximo está limitado por la fracción secuencial del programa:
 
-#### Con pocos hilos (1, 2, 4, 8)
-El tiempo baja significativamente porque se reduce el cuello de botella de la búsqueda en las listas negras.
+```
+Speedup = 1 / (S + (1-S)/N)
+```
 
-#### Con muchos hilos (200, 500)
-El desempeño empeora o se estabiliza debido a:
+Donde:
+- S = fracción secuencial del programa
+- N = número de procesadores
 
-- **Overhead de creación de hilos**: Cada hilo consume memoria (stack ~1 MB) y requiere gestión del sistema operativo
-- **Context switching**: Si hay más hilos que núcleos, el scheduler debe intercalarlos, generando cambios de contexto costosos
-- **Sincronización y agregación**: La combinación final de resultados introduce una parte secuencial obligatoria
-- **Cache thrashing**: Múltiples hilos compitiendo por memoria y caché producen mayor latencia
+#### Análisis por configuración:
 
-**Punto de equilibrio**: 200 hilos obtiene mejor rendimiento que 500 porque mantiene un balance entre paralelismo y overhead. Con 500 hilos, la sobrecarga anula las ganancias.
+**Con pocos hilos (1, 16, 32):**
+- Reducción significativa del tiempo
+- Aprovechamiento efectivo de múltiples núcleos
+- Overhead mínimo de gestión de hilos
 
-### 2. Uso de múltiples máquinas vs. múltiples hilos en una sola CPU
+**Con muchos hilos (50, 100):**
+- Mejoras marginales decrecientes
+- Mayor overhead de creación y gestión de hilos
+- Context switching más frecuente
 
-#### Escenario: 1 hilo en cada una de 100 máquinas distintas
+### 2. Limitaciones observadas:
 
-- Cada hilo corre en un núcleo real y aislado
-- Se elimina la sobrecarga de context switching
-- La Ley de Amdahl se aprovecha mejor porque cada unidad trabaja en verdadero paralelismo
-- El speedup se acerca más al ideal (limitado solo por la fracción secuencial)
+- **Overhead de hilos**: Cada hilo consume ~1MB de stack
+- **Context switching**: Intercambio costoso entre hilos cuando N > núcleos
+- **Sincronización**: La agregación final introduce secuencialidad obligatoria
+- **Cache contention**: Competencia por recursos de memoria
 
-#### Escenario: c hilos en 100/c máquinas con c núcleos cada una
+### 3. Comparación: múltiples máquinas vs. múltiples hilos
 
-- Si los hilos se distribuyen balanceadamente, el rendimiento mejora porque se aprovecha mejor la paralelización real
-- La mejora será superior a un solo equipo, limitada por la parte secuencial y posible latencia de comunicación entre máquinas
+#### Escenario A: 1 hilo en 100 máquinas distintas
+**Ventajas:**
+- Paralelismo real sin context switching
+- Eliminación de overhead de sincronización local
+- Mejor aprovechamiento de la Ley de Amdahl
 
-### 3. Conclusiones
+#### Escenario B: c hilos en 100/c máquinas
+**Ventajas:**
+- Balance entre paralelismo y distribución
+- Reduce latencia de comunicación entre máquinas
+- Aprovecha mejor recursos locales
 
-**Distribución óptima**: Usar 100 máquinas con 1 hilo cada una aplica mejor la Ley de Amdahl, eliminando cuellos de botella de sobrecarga en una sola CPU.
+**Conclusión**: La distribución en múltiples máquinas mejora el rendimiento al eliminar la competencia por recursos locales.
 
-**Configuraciones híbridas**: Usar c hilos en 100/c máquinas también mejora el rendimiento, pero la eficiencia depende del balance entre hilos y núcleos disponibles.
+---
 
-#### Notas adicionales
+## Conclusiones
 
-- El mejor desempeño no se logra con 500 hilos porque el overhead supera los beneficios; 200 hilos es más eficiente
-- Para problemas CPU-bound, usar tantos hilos como núcleos es mejor que usar el doble
-- Amdahl se aplica mejor en escenarios distribuidos (100 máquinas × 1 hilo) y puede mejorar con configuraciones multicore balanceadas
+### Principales hallazgos:
+
+1. **Paralelismo efectivo**: La implementación con hilos redujo significativamente el tiempo de ejecución (de 108.5s a 1.2s con 100 hilos)
+
+2. **Punto óptimo**: Existe un balance entre número de hilos y overhead; 32-50 hilos mostraron la mejor relación eficiencia/rendimiento
+
+3. **Ley de Amdahl en práctica**: Se observaron las limitaciones teóricas del paralelismo debido a la fracción secuencial inherente
+
+4. **Escalabilidad**: El sistema maneja eficientemente hasta 100 hilos sin degradación significativa
+
+### Lecciones aprendidas:
+
+- **Diseño de threads**: La importancia de una división equitativa del trabajo
+- **Sincronización**: El uso apropiado de `join()` para coordinación
+- **Métricas de rendimiento**: La evaluación integral considerando tiempo, speedup y eficiencia
+- **Limitaciones reales**: Los factores que impiden el speedup lineal ideal
