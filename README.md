@@ -252,6 +252,15 @@ public List<Integer> checkHost(String ipaddress, int N){
 
 6. **Compatibilidad**: Se mantiene el método original `checkHost(String ipaddress)` que internamente llama a la versión con N=1 para compatibilidad hacia atrás.
 
+Pruebas de implementación:
+
+![](img/blacklistthread.png)
+
+Siguientes implementaciones:
+
+![](img/balcklisttheradprincipal1.png)
+
+![](img/balcklisttheradprincipal2.png)
 
 **Parte II.I Para discutir la próxima clase (NO para implementar aún)**
 
@@ -267,154 +276,7 @@ A partir de lo anterior, implemente la siguiente secuencia de experimentos para 
 4. 50 hilos.
 5. 100 hilos.
 
-Al iniciar el programa ejecute el monitor jVisualVM, y a medida que corran las pruebas, revise y anote el consumo de CPU y de memoria en cada caso. ![](img/jvisualvm.png)
 
-Con lo anterior, y con los tiempos de ejecución dados, haga una gráfica de tiempo de solución vs. número de hilos. Analice y plantee hipótesis con su compañero para las siguientes preguntas (puede tener en cuenta lo reportado por jVisualVM):
-
-### Respuestas Parte III
-
-#### Implementación de Evaluación de Desempeño
-
-Se crearon dos clases para evaluar el desempeño del sistema con diferentes configuraciones de hilos:
-
-#### 1. PerformanceEvaluator - Evaluación Completa
-
-```java
-package edu.eci.arsw.blacklistvalidator;
-
-public class PerformanceEvaluator {
-    
-    private static final String DISPERSED_IP = "202.24.34.55"; // IP con entradas dispersas
-    private static final String CLEAN_IP = "212.24.24.55";     // IP no en ninguna lista
-    private static final String MALICIOUS_IP = "200.24.34.55"; // IP encontrada rápidamente
-    
-    public static void main(String[] args) {
-        int cores = Runtime.getRuntime().availableProcessors();
-        System.out.println("Available CPU cores: " + cores);
-        
-        // Configuraciones de prueba según Parte III
-        int[] threadConfigurations = {
-            1,              // 1. Un solo hilo
-            cores,          // 2. Tantos hilos como núcleos de procesamiento
-            cores * 2,      // 3. Tantos hilos como el doble de núcleos
-            50,             // 4. 50 hilos
-            100             // 5. 100 hilos
-        };
-        
-        // Ejecutar pruebas para cada IP
-        runPerformanceTests(DISPERSED_IP, threadConfigurations);
-        runPerformanceTests(CLEAN_IP, threadConfigurations);
-        runPerformanceTests(MALICIOUS_IP, threadConfigurations);
-    }
-}
-```
-
-#### 2. SimplePerformanceTest - Demostración Rápida
-
-```java
-package edu.eci.arsw.blacklistvalidator;
-
-public class SimplePerformanceTest {
-    public static void main(String[] args) {
-        HostBlackListsValidator validator = new HostBlackListsValidator();
-        int cores = Runtime.getRuntime().availableProcessors();
-        
-        int[] threadCounts = {1, cores, cores * 2, 50, 100};
-        String[] testIPs = {"202.24.34.55", "212.24.24.55"};
-        
-        for (String ip : testIPs) {
-            System.out.println("Testing IP: " + ip);
-            long baselineTime = 0;
-            
-            for (int threads : threadCounts) {
-                long startTime = System.currentTimeMillis();
-                List<Integer> result = validator.checkHost(ip, threads);
-                long endTime = System.currentTimeMillis();
-                
-                long executionTime = endTime - startTime;
-                if (threads == 1) baselineTime = executionTime;
-                
-                double speedup = (double) baselineTime / executionTime;
-                System.out.printf("%d threads: %d ms (%.2fx speedup)%n", 
-                    threads, executionTime, speedup);
-            }
-        }
-    }
-}
-```
-
-#### Ejecución de las Pruebas
-
-Para ejecutar las evaluaciones de desempeño:
-
-```bash
-# Compilar el proyecto
-mvn compile
-
-# Ejecutar evaluación simple
-java -cp target/classes edu.eci.arsw.blacklistvalidator.SimplePerformanceTest
-
-# Ejecutar evaluación completa
-java -cp target/classes edu.eci.arsw.blacklistvalidator.PerformanceEvaluator
-```
-
-#### Monitoreo con jVisualVM
-
-1. **Iniciar jVisualVM**: Ejecutar `jvisualvm` desde la línea de comandos
-2. **Ejecutar las pruebas**: Correr cualquiera de las clases de evaluación
-3. **Conectar el monitor**: Seleccionar el proceso Java en jVisualVM
-4. **Observar métricas**:
-   - **CPU**: Utilización por núcleo durante ejecución
-   - **Memory**: Patrones de asignación y garbage collection
-   - **Threads**: Número de hilos activos y estados
-
-#### Resultados Esperados
-
-**Patrones de Rendimiento Típicos:**
-
-1. **1 hilo**: Tiempo base, utilización de un solo núcleo
-2. **N hilos (núcleos)**: Mejor speedup, utilización óptima de CPU
-3. **2N hilos**: Rendimiento similar o ligeramente peor que N
-4. **50 hilos**: Overhead de context switching, menor eficiencia
-5. **100 hilos**: Significativo overhead, posible degradación
-
-**Speedup Teórico vs Real:**
-- **Speedup ideal**: Lineal hasta el número de núcleos
-- **Speedup real**: Limitado por overhead y partes secuenciales
-- **Eficiencia**: Decrece conforme aumentan los hilos
-
-#### Análisis por Tipo de IP
-
-**IP Dispersa (202.24.34.55):**
-- Mejor demostración de paralelización
-- Búsqueda en todo el espacio de servidores
-- Mayor beneficio del paralelismo
-
-**IP Limpia (212.24.24.55):**
-- Patrón similar a IP dispersa
-- Búsqueda completa necesaria
-- Buen caso para medir overhead
-
-**IP Maliciosa (200.24.34.55):**
-- Terminación temprana
-- Beneficio limitado del paralelismo
-- Domina la porción secuencial
-
-#### Instrucciones para Monitoreo
-
-```bash
-# 1. Abrir jVisualVM en terminal separada
-jvisualvm &
-
-# 2. Ejecutar pruebas de rendimiento
-java -cp target/classes edu.eci.arsw.blacklistvalidator.PerformanceEvaluator
-
-# 3. En jVisualVM:
-#    - Seleccionar el proceso Java
-#    - Ir a pestaña "Monitor"
-#    - Observar CPU y Memory durante ejecución
-#    - Ir a pestaña "Threads" para ver hilos activos
-```
 
 #### Métricas a Observar
 
