@@ -5,7 +5,7 @@
 
 ### Respuestas Parte I
 
-#### 1. Implementación de CountThread
+## 1. Implementación de CountThread
 
 La clase `CountThread` extiende de `Thread` y define el ciclo de vida de un hilo que imprime números entre A y B:
 
@@ -105,7 +105,7 @@ Thread main: 299
 3. **Rendimiento**: `start()` puede aprovechar múltiples cores, `run()` usa solo un core
 4. **Orden de ejecución**: `start()` es no determinístico, `run()` es predecible
 
-**Parte II - Ejercicio Black List Search**
+## **Parte II - Ejercicio Black List Search**
 
 #### 1. Implementación de BlackListThread
 
@@ -266,7 +266,7 @@ Siguientes implementaciones:
 
 La estrategia de paralelismo antes implementada es ineficiente en ciertos casos, pues la búsqueda se sigue realizando aún cuando los N hilos (en su conjunto) ya hayan encontrado el número mínimo de ocurrencias requeridas para reportar al servidor como malicioso. Cómo se podría modificar la implementación para minimizar el número de consultas en estos casos?, qué elemento nuevo traería esto al problema?
 
-**Parte III - Evaluación de Desempeño**
+## **Parte III - Evaluación de Desempeño**
 
 A partir de lo anterior, implemente la siguiente secuencia de experimentos para realizar las validación de direcciones IP dispersas (por ejemplo 202.24.34.55), tomando los tiempos de ejecución de los mismos (asegúrese de hacerlos en la misma máquina):
 
@@ -290,7 +290,7 @@ A partir de lo anterior, implemente la siguiente secuencia de experimentos para 
 
 
 
-**Parte IV - Ejercicio Black List Search**
+## **Parte IV - Ejercicio Black List Search**
 
 ### 1. Comportamiento del Speedup según la Ley de Amdahl
 
